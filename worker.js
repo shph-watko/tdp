@@ -192,7 +192,7 @@ export default {
       if (request.headers.get("Origin") && request.headers.get("Origin") !== url.origin) return Response.json({error:"Origin not allowed"},{status:403});
       try {
         const body=await request.json();
-        if(!/^[0-9a-f-]{36}$/i.test(body.sid||"")||!/^\\d{6}$/.test(body.code||""))return Response.json({error:"รหัสเชื่อมต่อไม่ถูกต้อง"},{status:400,headers:{"cache-control":"no-store"}});
+        if(!/^[0-9a-f-]{36}$/i.test(body.sid||"")||!/^[0-9]{6}$/.test(body.code||""))return Response.json({error:"รหัสเชื่อมต่อไม่ถูกต้อง"},{status:400,headers:{"cache-control":"no-store"}});
         const stub=env.ACCESSORY_ROOM.get(env.ACCESSORY_ROOM.idFromName(body.sid));
         const paired=await stub.fetch("https://accessory.internal/pair",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({sid:body.sid,code:body.code})});
         const result=await paired.json();return Response.json(result,{status:paired.status,headers:{"cache-control":"no-store"}});
