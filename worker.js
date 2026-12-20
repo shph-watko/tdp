@@ -204,10 +204,113 @@ export class AccessoryRoom extends DurableObject {
   }
 }
 
+
+const DOCUMENT_PBKDF2_ITERATIONS = 160000;
+const documentHex = (bytes) => Array.from(new Uint8Array(bytes)).map((v) => v.toString(16).padStart(2, "0")).join("");
+const documentUnhex = (hex) => new Uint8Array((hex.match(/.{2}/g) || []).map((v) => parseInt(v, 16)));
+const documentSha256 = async (value) => documentHex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+const documentRandomHex = (length = 32) => { const bytes = new Uint8Array(length); crypto.getRandomValues(bytes); return documentHex(bytes); };
+const documentPasswordDigest = async (password, saltHex) => {
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: documentUnhex(saltHex), iterations: DOCUMENT_PBKDF2_ITERATIONS, hash: "SHA-256" }, material, 256);
+  return documentHex(bits);
+};
+const documentSafeEqual = (a, b) => {
+  const aa = new TextEncoder().encode(String(a || "")), bb = new TextEncoder().encode(String(b || ""));
+  let diff = aa.length ^ bb.length; const length = Math.max(aa.length, bb.length);
+  for (let i = 0; i < length; i++) diff |= (aa[i] || 0) ^ (bb[i] || 0);
+  return diff === 0;
+};
+const documentValidBirthPassword = (value) => {
+  if (!/^[0-9]{8}$/.test(value || "")) return false;
+  const day = Number(value.slice(0, 2)), month = Number(value.slice(2, 4)), year = Number(value.slice(4, 8));
+  if (year < 1900 || year > 2700 || month < 1 || month > 12 || day < 1) return false;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  return day <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+};
+const documentGatePage = (token) => "<!doctype html>\n<html lang=\"th\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"theme-color\" content=\"#183c2b\"><title>เปิดเอกสาร TDP</title>\n<style>\n@font-face{font-family:THSarabunPSK;src:url('/assets/fonts/THSarabunPSK-Regular.woff2') format('woff2')}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#f4f7f4;color:#243229;font-family:THSarabunPSK,'TH Sarabun New',Tahoma,sans-serif;display:grid;place-items:center;padding:20px}\nmain{width:min(100%,430px);background:#fff;border:1px solid #dfe7e0;border-radius:16px;padding:28px;box-shadow:0 12px 34px rgba(22,51,36,.07)}\n.logo{display:block;width:64px;height:64px;object-fit:contain;margin:0 auto 12px}h1{text-align:center;color:#183c2b;font-size:27px;margin:0 0 4px}p{text-align:center;color:#68756b;font-size:17px;line-height:1.35;margin:6px 0 18px}\nlabel{display:block;font-size:16px;font-weight:700;margin:8px 0 5px}input{width:100%;border:1px solid #d6e0d8;border-radius:9px;padding:12px;font:22px Tahoma,sans-serif;letter-spacing:3px;text-align:center}button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:9px;background:#24543c;color:#fff;font:700 18px THSarabunPSK,Tahoma,sans-serif;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.note{background:#f7f3e9;border:1px solid #eadfca;border-radius:9px;padding:10px 12px;font-size:14px;color:#715f3c;text-align:left;line-height:1.35}.message{min-height:26px;color:#a33c37;font-size:16px;text-align:center;margin-top:10px}footer{text-align:center;color:#879188;font-size:14px;margin-top:18px}\n</style></head><body><main>\n<img class=\"logo\" src=\"/assets/municipal-logo.webp\" alt=\"เทศบาลตำบลโคกชะงาย\">\n<h1>เอกสารจากระบบ TDP</h1><p>กรอกรหัสผ่านเพื่อเปิดเอกสาร PDF</p>\n<form id=\"openForm\"><label for=\"password\">วันเดือนปีเกิด (DDMMYYYY)</label><input id=\"password\" name=\"password\" type=\"password\" inputmode=\"numeric\" autocomplete=\"off\" maxlength=\"8\" minlength=\"8\" pattern=\"[0-9]{8}\" required autofocus><button id=\"submit\" type=\"submit\">ตรวจสอบและเปิด PDF</button></form>\n<div class=\"message\" id=\"message\" role=\"status\" aria-live=\"polite\"></div>\n<div class=\"note\">ไฟล์ PDF มีการเข้ารหัสอีกชั้นหนึ่ง หลังตรวจสอบรหัสผ่านบนหน้านี้แล้ว โปรแกรมอ่าน PDF อาจขอรหัสวันเดือนปีเกิดเดิมอีกครั้งเพื่อถอดรหัสไฟล์</div>\n<footer>ฝ่ายทะเบียนราษฎร์ · เทศบาลตำบลโคกชะงาย</footer>\n</main>\n<script>\nconst documentToken = \"__TDP_TOKEN__\";\nconst form=document.getElementById(\"openForm\"),input=document.getElementById(\"password\"),button=document.getElementById(\"submit\"),message=document.getElementById(\"message\");\nform.addEventListener(\"submit\",async(event)=>{\n event.preventDefault();const password=input.value.trim();if(!/^[0-9]{8}$/.test(password)){message.textContent=\"กรุณากรอกรหัส 8 หลัก\";return}\n button.disabled=true;message.textContent=\"กำลังตรวจสอบรหัสผ่าน…\";\n try{\n  const response=await fetch(\"/api/documents/open\",{method:\"POST\",headers:{\"Content-Type\":\"application/json\"},body:JSON.stringify({token:documentToken,password})});\n  if(!response.ok){let data={};try{data=await response.json()}catch{};throw new Error(data.error||\"ไม่สามารถเปิดเอกสารได้\")}\n  const pdf=await response.blob(),pdfUrl=URL.createObjectURL(pdf);message.textContent=\"ตรวจสอบสำเร็จ กำลังเปิด PDF…\";window.location.assign(pdfUrl);\n }catch(error){message.textContent=error.message||\"เกิดข้อผิดพลาด\";input.value=\"\";input.focus();button.disabled=false}\n});\n</script></body></html>".replaceAll("__TDP_TOKEN__", token);
+
+const handleDocumentUpload = async (request, env, url) => {
+  if (request.headers.get("Origin") !== url.origin) return Response.json({ error: "Origin not allowed" }, { status: 403, headers: { "cache-control": "no-store" } });
+  const declared = Number(request.headers.get("Content-Length") || 0);
+  if (declared > 16 * 1024 * 1024) return Response.json({ error: "ไฟล์ PDF มีขนาดเกิน 16 MB" }, { status: 413 });
+  let form;
+  try { form = await request.formData(); } catch { return Response.json({ error: "ข้อมูลอัปโหลดไม่ถูกต้อง" }, { status: 400 }); }
+  const file = form.get("file"), password = String(form.get("password") || "");
+  if (!file || typeof file.arrayBuffer !== "function" || file.size < 100 || file.size > 16 * 1024 * 1024 || !documentValidBirthPassword(password)) {
+    return Response.json({ error: "ไฟล์ PDF หรือรหัสผ่านไม่ถูกต้อง" }, { status: 400, headers: { "cache-control": "no-store" } });
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (new TextDecoder().decode(bytes.slice(0, 8)).indexOf("%PDF-") !== 0) return Response.json({ error: "ไฟล์ที่ส่งมาไม่ใช่ PDF" }, { status: 415 });
+  if (!new TextDecoder("latin1").decode(bytes).includes("/Encrypt")) return Response.json({ error: "ไฟล์ PDF ยังไม่ได้เข้ารหัสด้วยรหัสผ่าน จึงไม่รับจัดเก็บ" }, { status: 422 });
+  const now = Math.floor(Date.now() / 1000), ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ipHash = await documentSha256("tdp-document-upload:" + ip);
+  const uploadLimit = await env.DB.prepare(
+    "INSERT INTO document_upload_limits (ip_hash, window_started, uploads) VALUES (?, ?, 1) ON CONFLICT(ip_hash) DO UPDATE SET uploads = CASE WHEN document_upload_limits.window_started < ? THEN 1 ELSE document_upload_limits.uploads + 1 END, window_started = CASE WHEN document_upload_limits.window_started < ? THEN excluded.window_started ELSE document_upload_limits.window_started END RETURNING uploads"
+  ).bind(ipHash, now, now - 3600, now - 3600).first();
+  if (!uploadLimit || uploadLimit.uploads > 30) return Response.json({ error: "มีการสร้างเอกสารมากเกินกำหนด กรุณาลองใหม่ภายหลัง" }, { status: 429, headers: { "cache-control": "no-store" } });
+  const token = documentRandomHex(32), tokenHash = await documentSha256("tdp-document-token:" + token);
+  const objectKey = "documents/" + crypto.randomUUID() + ".pdf", salt = documentRandomHex(16);
+  const passwordHash = await documentPasswordDigest(password, salt);
+  try {
+    await env.DOCUMENTS.put(objectKey, bytes, {
+      httpMetadata: { contentType: "application/pdf", contentDisposition: 'inline; filename="TDP-Document.pdf"', cacheControl: "private, no-store" },
+      customMetadata: { documentType: "encrypted-pdf", uploadedAt: String(now) }
+    });
+    await env.DB.prepare(
+      "INSERT INTO private_documents (token_hash, object_key, password_salt, password_hash, created_at, attempts, locked_until, last_attempt_at) VALUES (?, ?, ?, ?, ?, 0, 0, 0)"
+    ).bind(tokenHash, objectKey, salt, passwordHash, now).run();
+  } catch {
+    try { await env.DOCUMENTS.delete(objectKey); } catch {}
+    return Response.json({ error: "จัดเก็บเอกสารไม่สำเร็จ กรุณาลองใหม่" }, { status: 503, headers: { "cache-control": "no-store" } });
+  }
+  return Response.json({ ok: true, url: new URL("/document/" + token, url.origin).toString() }, { headers: { "cache-control": "no-store" } });
+};
+
+const handleDocumentOpen = async (request, env, url) => {
+  if (request.headers.get("Origin") !== url.origin) return Response.json({ error: "Origin not allowed" }, { status: 403, headers: { "cache-control": "no-store" } });
+  let body;
+  try { body = await request.json(); } catch { return Response.json({ error: "คำขอไม่ถูกต้อง" }, { status: 400 }); }
+  const token = String(body.token || ""), password = String(body.password || "");
+  if (!/^[0-9a-f]{64}$/.test(token) || !documentValidBirthPassword(password)) return Response.json({ error: "โทเคนหรือรหัสผ่านไม่ถูกต้อง" }, { status: 400, headers: { "cache-control": "no-store" } });
+  const tokenHash = await documentSha256("tdp-document-token:" + token);
+  const current = await env.DB.prepare("SELECT token_hash, object_key, password_salt, password_hash, attempts, locked_until FROM private_documents WHERE token_hash = ?").bind(tokenHash).first();
+  if (!current) return Response.json({ error: "ไม่พบเอกสาร หรือ QR นี้ไม่ถูกต้อง" }, { status: 404, headers: { "cache-control": "no-store" } });
+  const now = Math.floor(Date.now() / 1000);
+  if (Number(current.locked_until) > now) return Response.json({ error: "กรอกรหัสผิดเกินกำหนด กรุณารอ 15 นาทีแล้วลองใหม่" }, { status: 429, headers: { "cache-control": "no-store", "retry-after": String(Number(current.locked_until) - now) } });
+  const attempt = await env.DB.prepare(
+    "UPDATE private_documents SET attempts = attempts + 1, last_attempt_at = ?, locked_until = CASE WHEN attempts + 1 >= 5 THEN ? ELSE locked_until END WHERE token_hash = ? AND (locked_until = 0 OR locked_until <= ?) RETURNING object_key, password_salt, password_hash, attempts, locked_until"
+  ).bind(now, now + 900, tokenHash, now).first();
+  if (!attempt) return Response.json({ error: "กรอกรหัสผิดเกินกำหนด กรุณารอ 15 นาทีแล้วลองใหม่" }, { status: 429, headers: { "cache-control": "no-store" } });
+  const candidate = await documentPasswordDigest(password, attempt.password_salt);
+  if (!documentSafeEqual(candidate, attempt.password_hash)) {
+    const locked = Number(attempt.attempts) >= 5;
+    return Response.json({ error: locked ? "กรอกรหัสผิดครบ 5 ครั้ง กรุณารอ 15 นาที" : "วันเดือนปีเกิดไม่ถูกต้อง กรุณาตรวจสอบแล้วลองใหม่" }, {
+      status: locked ? 429 : 401, headers: { "cache-control": "no-store", ...(locked ? { "retry-after": "900" } : {}) }
+    });
+  }
+  await env.DB.prepare("UPDATE private_documents SET attempts = 0, locked_until = 0, last_attempt_at = ? WHERE token_hash = ?").bind(now, tokenHash).run();
+  const object = await env.DOCUMENTS.get(attempt.object_key);
+  if (!object) return Response.json({ error: "ไม่พบไฟล์ PDF ในพื้นที่จัดเก็บ" }, { status: 410, headers: { "cache-control": "no-store" } });
+  return new Response(object.body, {
+    headers: { "content-type": "application/pdf", "content-disposition": 'inline; filename="TDP-Document.pdf"', "cache-control": "private, no-store, max-age=0", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" }
+  });
+};
+
 export default {
 
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/documents" && request.method === "POST") return handleDocumentUpload(request, env, url);
+    if (url.pathname === "/api/documents/open" && request.method === "POST") return handleDocumentOpen(request, env, url);
+    const documentPath = url.pathname.match(/^\/document\/([0-9a-f]{64})$/);
+    if (documentPath && request.method === "GET") return new Response(documentGatePage(documentPath[1]), {
+      headers: {
+        "content-type": "text/html; charset=utf-8", "cache-control": "no-store",
+        "x-content-type-options": "nosniff", "referrer-policy": "no-referrer",
+        "content-security-policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    });
 
     if (url.pathname === "/companion") {
       return new Response(COMPANION_PAGE,{headers:{
