@@ -31,7 +31,8 @@ https://commons.wikimedia.org/wiki/File:Thai_Garuda_emblem.png
 
 ## โครงสร้าง
 
-- `worker.js` — เว็บไซต์และ API health check บน Cloudflare Worker `tdp`
+- `worker.js` — เว็บไซต์หลัก, Companion PWA, API จับคู่ และ WebSocket relay บน Cloudflare Worker `tdp`
+- `AccessoryRoom` — Durable Object SQLite สำหรับเก็บ hash ของรหัส/โทเคนและสถานะเซสชันชั่วคราว โดยไม่เก็บข้อมูลบัตรหรือภาพถ่าย
 - `schema.sql` — โครงสร้าง D1 ที่เก็บเฉพาะการตั้งค่าระบบ ไม่เก็บข้อมูลจากบัตร
 - `bridge/` — โปรแกรม Local Bridge สำหรับ Windows 11 และ PC/SC Smart Card Reader
 - โลโก้เทศบาลที่ผู้ใช้ส่งมาเก็บเป็น `assets/municipal-logo.webp` และให้ Worker ให้บริการที่ `/assets/municipal-logo.webp` ทั้งส่วนหัวเว็บไซต์และเอกสาร PDF
@@ -46,6 +47,7 @@ https://commons.wikimedia.org/wiki/File:Thai_Garuda_emblem.png
 
 - เมนู **ตั้งค่าอุปกรณ์เสริม** สร้างรหัสสุ่ม 6 หลักและ QR Code; QR มีเพียงลิงก์อ้างอิงเซสชันและยังต้องกรอกรหัส 6 หลักอีกชั้น
 - รหัสจับคู่หมดอายุใน 5 นาที ใช้ได้ครั้งเดียวกับมือถือหนึ่งเครื่อง และเซสชันหมดอายุภายใน 30 นาที
+- โทเคนยืนยันตัวตนส่งเป็นข้อความแรกหลังเปิด WebSocket ไม่อยู่ใน URL; QR Code มีเพียง session ID และยังต้องกรอกรหัส 6 หลัก
 - มือถือเปิดหน้า `/companion` และติดตั้ง PWA ชื่อ **TDP Service** ได้ โดย Web App Manifest กำหนด `fullscreen` และ `standalone`
 - เมื่อเจ้าหน้าที่กดจัดทำหนังสือ/บันทึก PDF ระบบส่งข้อมูลที่อ่านได้ วัตถุประสงค์ ฐานกฎหมาย และรายละเอียดการประมวลผลให้มือถือผ่าน WebSocket แบบเรียลไทม์
 - หากเลือกฐานกฎหมายเป็นความยินยอม มือถือจะแสดงปุ่ม **ยินยอม / ไม่ยินยอม**; หากเลือกฐานกฎหมายอื่น จะแสดง **รับทราบรายละเอียด / ไม่รับทราบ** เพื่อไม่ทำให้การรับทราบถูกเข้าใจผิดว่าเป็นความยินยอม
