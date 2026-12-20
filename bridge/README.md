@@ -1,24 +1,36 @@
-# TDP Local Bridge (Windows 11)
+# TDP Local Bridge สำหรับ Windows 11
 
-บริการในเครื่องสำหรับเชื่อมเว็บไซต์ HTTPS กับ Windows Smart Card/PCSC โดยใช้ Windows Smart Card API (winscard.dll) โดยตรง ไม่ต้องใช้ driver/library จากภายนอกเพิ่มเติมสำหรับชั้น API นี้
+บริการในเครื่องสำหรับเชื่อมเว็บไซต์ HTTPS กับ Windows Smart Card API (winscard.dll) โดยตรง
 
-## ต้องมี
-- Windows 11 (64-bit)
-- .NET 8 SDK หรือ Runtime
-- เครื่องอ่าน Zoweetek ZW-12027-1 ต่อ USB Type-C
-- Windows Smart Card service (SCardSvr) ทำงานอยู่
+## ดาวน์โหลดแบบไฟล์ .exe
+1. เปิดแท็บ **Actions** ของ Repository `shph-watko/tdp`
+2. เลือก workflow **Build TDP Local Bridge**
+3. เปิดผลการทำงานล่าสุดที่สำเร็จ
+4. ดาวน์โหลด Artifact ชื่อ `tdp-local-bridge-win-x64` และแตก ZIP
+5. เปิด `TdpBridge.exe` (ครั้งแรก Windows SmartScreen อาจแสดงคำเตือนสำหรับไฟล์ที่ยังไม่มีการลงนาม ให้ตรวจสอบแหล่งที่มาก่อนอนุญาต)
 
-## เปิดใช้งาน
-1. เปิด PowerShell ในโฟลเดอร์นี้
-2. รัน `Set-ExecutionPolicy -Scope Process Bypass`
-3. รัน `./run.ps1` หรือ `dotnet run --project ./TdpBridge.csproj`
-4. คัดลอกรหัสเชื่อมต่อที่แสดงในหน้าต่างไปวางในหน้า TDP แล้วกด “บันทึกรหัสในเครื่องนี้”
-5. กด “ตรวจสอบการเชื่อมต่อ” และเลือกเครื่องอ่านที่พบ
+ถ้าต้องการ build เอง ให้ติดตั้ง .NET 8 SDK แล้วรัน:
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+./run.ps1
+```
 
-ไฟล์รหัสจับคู่ถูกเก็บไว้ใน `%LOCALAPPDATA%\TDP\bridge.key` และโปรแกรมรับคำขอเฉพาะจาก `https://tdpkokchahai.mywebapp.website` เท่านั้น บริการ bind ที่ 127.0.0.1 จึงไม่เปิดรับจากเครื่องอื่นในเครือข่าย
+## เริ่มใช้
+1. เสียบ Zoweetek ZW-12027-1 เข้ากับ USB Type-C
+2. เปิด `TdpBridge.exe` ค้างไว้ โปรแกรมจะสร้างไฟล์รหัสจับคู่ที่ `%LOCALAPPDATA%\TDP\bridge.key` และแสดงรหัสในหน้าต่าง
+3. เปิด https://tdpkokchahai.mywebapp.website/
+4. วางรหัสจับคู่ในช่อง Local Bridge แล้วกด **บันทึกรหัสในเครื่องนี้**
+5. กด **ตรวจสอบการเชื่อมต่อ** เลือกเครื่องอ่าน แล้วใส่บัตรก่อนกดอ่าน
 
-## ข้อมูลบัตร
-อ่านข้อมูลโดย APDU ของ Thai Personal DF: เลขประจำตัว, ชื่อไทย/อังกฤษ, วันเกิด, เพศ, ผู้ออกบัตร, วันที่ออก/หมดอายุ, ที่อยู่, request ID และภาพถ่าย 20 ส่วน ข้อมูลตอบกลับถูกส่งตรงไปยังแท็บเบราว์เซอร์ในเครื่องเท่านั้น ไม่มีการเขียนข้อมูลบัตรลงไฟล์หรือ log
+## ความปลอดภัย
+- Listener bind เฉพาะ `127.0.0.1:17842` ไม่รับการเชื่อมต่อจากเครื่องอื่น
+- CORS อนุญาตเฉพาะ origin ของเว็บไซต์ TDP
+- ทุก API ต้องมี machine pairing key; เปรียบเทียบแบบ constant-time
+- ไม่มีการเขียน card data หรือรูปถ่ายลงไฟล์, log, D1 หรือ R2
+- ห้ามเปิดพอร์ต Bridge ออกอินเทอร์เน็ตหรือเปลี่ยน listener ให้รับจากทุก IP
 
-## หมายเหตุ
-โปรแกรมยังต้องทดสอบกับเครื่องอ่านและบัตรจริงบน Windows 11 ก่อนใช้ปฏิบัติงาน การอ่านสำเร็จขึ้นอยู่กับ driver/firmware, Windows Smart Card service, สถานะชิป และรูปแบบชิปบัตรจริง หากอ่านไม่สำเร็จให้ถอด/เสียบบัตรใหม่และตรวจสอบ Device Manager ก่อน
+## ข้อมูลที่อ่าน
+เลขประจำตัวประชาชน ชื่อไทย/อังกฤษ วันเกิด เพศ ผู้ออกบัตร วันที่ออกและหมดอายุ ที่อยู่ รูปถ่ายจากชิป และ Request ID (ถ้าชิปตอบกลับ)
+
+## หมายเหตุการทดสอบ
+โปรแกรมต้องทดสอบกับ Windows 11, Windows Smart Card service, เครื่องอ่านและบัตรทดสอบที่ได้รับอนุญาตก่อนใช้กับข้อมูลจริง การอ่านข้อมูลขึ้นกับสถานะชิปและความเข้ากันได้ของอุปกรณ์
