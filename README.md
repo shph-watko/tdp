@@ -29,7 +29,7 @@ https://commons.wikimedia.org/wiki/File:Thai_Garuda_emblem.png
 - `worker.js` — เว็บไซต์และ API health check บน Cloudflare Worker `tdp`
 - `schema.sql` — โครงสร้าง D1 ที่เก็บเฉพาะการตั้งค่าระบบ ไม่เก็บข้อมูลจากบัตร
 - `bridge/` — โปรแกรม Local Bridge สำหรับ Windows 11 และ PC/SC Smart Card Reader
-- โลโก้เทศบาลที่ผู้ใช้ส่งมาใช้ในส่วนหัวเว็บไซต์และเอกสาร PDF
+- โลโก้เทศบาลที่ผู้ใช้ส่งมาเก็บเป็น `assets/municipal-logo.webp` และให้ Worker ให้บริการที่ `/assets/municipal-logo.webp` ทั้งส่วนหัวเว็บไซต์และเอกสาร PDF
 
 ## ข้อมูลส่วนบุคคลและความเป็นส่วนตัว
 
