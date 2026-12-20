@@ -26,7 +26,12 @@ export class AccessoryRoom extends DurableObject {
     return Array.from(crypto.getRandomValues(new Uint8Array(32))).map(x=>x.toString(16).padStart(2,"0")).join("");
   }
   row() {
-    return this.ctx.storage.sql.exec("SELECT * FROM accessory_session WHERE id=1").toArray()[0]||null;
+    const row=this.ctx.storage.sql.exec("SELECT * FROM accessory_session WHERE id=1").toArray()[0]||null;
+    if(row&&!row.revoked&&(row.code_expires_at>0||row.expires_at>0)){
+      this.ctx.storage.sql.exec("UPDATE accessory_session SET code_expires_at=0,expires_at=0 WHERE id=1");
+      row.code_expires_at=0;row.expires_at=0;
+    }
+    return row;
   }
   json(data,status=200) {
     return Response.json(data,{status:status,headers:{"cache-control":"no-store","x-content-type-options":"nosniff"}});
