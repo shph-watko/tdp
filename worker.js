@@ -44,14 +44,14 @@ export class AccessoryRoom extends DurableObject {
       if(!b.sid||!b.code||!b.ownerToken||!Number.isFinite(b.expiresAt)||!Number.isFinite(b.codeExpiresAt))return this.json({error:"ข้อมูลเซสชันไม่ครบ"},400);
       const codeHash=await this.hash(b.sid+":"+b.code),ownerHash=await this.hash(b.sid+":"+b.ownerToken);
       this.ctx.storage.sql.exec("INSERT OR REPLACE INTO accessory_session (id,sid,code_hash,owner_hash,mobile_hash,code_expires_at,expires_at,attempts,paired,revoked,request_id,phase,decision) VALUES (1,?,?,?,?,?,?,0,0,0,NULL,'idle',NULL)",b.sid,codeHash,ownerHash,null,b.codeExpiresAt,b.expiresAt);
-      await this.ctx.storage.setAlarm(b.expiresAt);
+      await this.ctx.storage.deleteAlarm();
       return this.json({ok:true});
     }
     if(url.pathname==="/pair"&&request.method==="POST"){
       const b=await request.json(),row=this.row();
-      if(!row||row.sid!==b.sid||row.revoked||Date.now()>row.expires_at)return this.json({error:"รหัสเชื่อมต่อหมดอายุหรือไม่ถูกต้อง"},410);
+      if(!row||row.sid!==b.sid||row.revoked||(row.expires_at>0&&Date.now()>row.expires_at))return this.json({error:"รหัสเชื่อมต่อไม่ถูกต้องหรือเจ้าหน้าที่หยุดการเชื่อมต่อแล้ว"},410);
       if(row.paired)return this.json({error:"อุปกรณ์นี้ถูกเชื่อมต่อแล้ว กรุณาขอรหัสใหม่"},409);
-      if(Date.now()>row.code_expires_at)return this.json({error:"รหัสเชื่อมต่อหมดอายุแล้ว กรุณาขอรหัสใหม่"},410);
+      if(row.code_expires_at>0&&Date.now()>row.code_expires_at)return this.json({error:"รหัสเชื่อมต่อหมดอายุแล้ว กรุณาขอรหัสใหม่"},410);
       if(row.attempts>=5)return this.json({error:"กรอกรหัสไม่ถูกต้องเกินกำหนด กรุณาขอรหัสใหม่"},429);
       this.ctx.storage.sql.exec("UPDATE accessory_session SET attempts=attempts+1 WHERE id=1");
       const candidate=await this.hash(row.sid+":"+String(b.code||""));
@@ -73,7 +73,7 @@ export class AccessoryRoom extends DurableObject {
     if(url.pathname==="/api/accessory/ws"){
       if(request.headers.get("Upgrade")!=="websocket")return new Response("Expected WebSocket",{status:426});
       const role=url.searchParams.get("role"),row=this.row();
-      if(!row||row.revoked||Date.now()>row.expires_at)return new Response("Session expired",{status:410});
+      if(!row||row.revoked||(row.expires_at>0&&Date.now()>row.expires_at))return new Response("Session stopped",{status:410});
       if(role!=="owner"&&role!=="mobile")return new Response("Invalid role",{status:400});
       if(role==="mobile"&&!row.paired)return new Response("Device not paired",{status:403});
       if(this.ctx.getWebSockets().length>=8)return new Response("Too many pending connections",{status:429});
@@ -89,7 +89,7 @@ export class AccessoryRoom extends DurableObject {
     try{data=JSON.parse(typeof message==="string"?message:new TextDecoder().decode(message))}
     catch(e){ws.send(JSON.stringify({type:"error",message:"รูปแบบข้อความไม่ถูกต้อง"}));return}
     const meta=ws.deserializeAttachment()||{},role=meta.role,row=this.row();
-    if(!row||row.revoked||Date.now()>row.expires_at){try{ws.close(4001,"session expired")}catch(e){};return}
+    if(!row||row.revoked||(row.expires_at>0&&Date.now()>row.expires_at)){try{ws.close(4001,"session stopped")}catch(e){};return}
     if(meta.authenticated!==true){
       if(data.type!=="auth"||typeof data.token!=="string"){try{ws.close(4003,"authentication required")}catch(e){};return}
       if(role==="mobile"&&!row.paired){try{ws.close(4003,"device not paired")}catch(e){};return}
@@ -163,8 +163,8 @@ export class AccessoryRoom extends DurableObject {
     }
   }
   async alarm(){
-    for(const ws of this.ctx.getWebSockets()){try{ws.close(4001,"session expired")}catch(e){}}
-    this.ctx.storage.sql.exec("DELETE FROM accessory_session WHERE id=1");
+    // Pairing no longer expires automatically. The owner explicitly revokes the session.
+    await this.ctx.storage.deleteAlarm();
   }
 }
 
@@ -191,7 +191,7 @@ export default {
         const sid=crypto.randomUUID(),random=new Uint32Array(1);crypto.getRandomValues(random);
         const code=String(100000+(random[0]%900000));
         const ownerToken=Array.from(crypto.getRandomValues(new Uint8Array(32))).map(x=>x.toString(16).padStart(2,"0")).join("");
-        const now=Date.now(),codeExpiresAt=now+5*60*1000,expiresAt=now+30*60*1000;
+        const codeExpiresAt=0,expiresAt=0;
         const stub=env.ACCESSORY_ROOM.get(env.ACCESSORY_ROOM.idFromName(sid));
         const created=await stub.fetch("https://accessory.internal/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({sid,code,ownerToken,codeExpiresAt,expiresAt})});
         const result=await created.json();if(!created.ok)throw new Error(result.error||"ไม่สามารถสร้างเซสชันได้");
