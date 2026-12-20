@@ -78,11 +78,11 @@ app.MapGet("/api/status", () =>
 {
     try
     {
-        return Results.Ok(new { ok = true, readers = SmartCard.GetReaders() });
+        return (IResult)Results.Ok(new { ok = true, readers = SmartCard.GetReaders() });
     }
     catch (Exception ex)
     {
-        return Results.Problem(title: "ตรวจสอบเครื่องอ่านบัตรไม่สำเร็จ", detail: ex.Message, statusCode: 503);
+        return (IResult)Results.Problem(title: "ตรวจสอบเครื่องอ่านบัตรไม่สำเร็จ", detail: ex.Message, statusCode: 503);
     }
 });
 
@@ -91,12 +91,12 @@ app.MapPost("/api/read", (ReadRequest request) =>
     try
     {
         var result = SmartCard.ReadCard(request.ReaderName);
-        return Results.Ok(result);
+        return (IResult)Results.Ok(result);
     }
     catch (Exception ex)
     {
         // Never log card fields, card numbers, addresses or photographs.
-        return Results.BadRequest(new { error = ex.Message });
+        return (IResult)Results.BadRequest(new { error = ex.Message });
     }
 });
 
@@ -307,7 +307,11 @@ internal static class SmartCard
 
     private static byte[] TrimJpeg(byte[] bytes)
     {
-        var start = Array.FindIndex(bytes, (b, i) => b == 0xFF && i + 1 < bytes.Length && bytes[i + 1] == 0xD8);
+        var start = -1;
+        for (var i = 0; i < bytes.Length - 1; i++)
+        {
+            if (bytes[i] == 0xFF && bytes[i + 1] == 0xD8) { start = i; break; }
+        }
         if (start < 0) return Array.Empty<byte>();
         for (var i = start + 2; i < bytes.Length - 1; i++)
             if (bytes[i] == 0xFF && bytes[i + 1] == 0xD9) return bytes[start..(i + 2)];
