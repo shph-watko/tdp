@@ -38,7 +38,7 @@ var app = builder.Build();
 
 app.Use(async (context, next) =>
 {
-    var origin = context.Request.Headers.Origin.ToString();
+    var origin = context.Request.Headers["Origin"].ToString();
 
     if (context.Request.Method == "OPTIONS")
     {
@@ -106,12 +106,12 @@ await app.RunAsync();
 
 static void SetCors(HttpContext context)
 {
-    context.Response.Headers.AccessControlAllowOrigin = AllowedOrigin;
-    context.Response.Headers.AccessControlAllowMethods = "GET, POST, OPTIONS";
-    context.Response.Headers.AccessControlAllowHeaders = "Content-Type, X-TDP-Bridge-Key";
-    context.Response.Headers.AccessControlMaxAge = "600";
+    context.Response.Headers["Access-Control-Allow-Origin"] = AllowedOrigin;
+    context.Response.Headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
+    context.Response.Headers["Access-Control-Allow-Headers"] = "Content-Type, X-TDP-Bridge-Key";
+    context.Response.Headers["Access-Control-Max-Age"] = "600";
     context.Response.Headers["Access-Control-Allow-Private-Network"] = "true";
-    context.Response.Headers.Vary = "Origin";
+    context.Response.Headers["Vary"] = "Origin";
 }
 
 public sealed record ReadRequest(string? ReaderName);
