@@ -252,7 +252,7 @@ export default {
         "x-content-type-options": "nosniff",
         "referrer-policy": "no-referrer",
         "permissions-policy": "camera=(), microphone=(), geolocation=()",
-        "content-security-policy": "default-src 'self' data:; img-src 'self' data: https://upload.wikimedia.org; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; connect-src 'self' ws: wss: http://127.0.0.1:17842; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+        "content-security-policy": "default-src 'self' data:; img-src 'self' data: https://upload.wikimedia.org; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; connect-src 'self' ws: wss: http://127.0.0.1:17842; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
       }
     });
   }
