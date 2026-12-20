@@ -121,6 +121,11 @@ export class AccessoryRoom extends DurableObject {
         for(const socket of mobile){try{socket.send(JSON.stringify({type:"request",requestId:data.requestId,payload:data.payload}))}catch(e){}}
         ws.send(JSON.stringify({type:"request-sent",requestId:data.requestId}));return;
       }
+      if(data.type==="hide-card-data"){
+        const mobile=this.sockets("mobile");
+        for(const socket of mobile){try{socket.send(JSON.stringify({type:"hide-card-data"}))}catch(e){}}
+        ws.send(JSON.stringify({type:"view-data-hidden"}));return;
+      }
       if(data.type==="view-data"){
         if(!data.payload||typeof data.payload!=="object"||!data.payload.card||typeof data.payload.card!=="object"){ws.send(JSON.stringify({type:"error",message:"ข้อมูลบัตรไม่ถูกต้อง"}));return}
         const mobile=this.sockets("mobile");
