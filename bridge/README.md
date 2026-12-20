@@ -20,7 +20,8 @@ Set-ExecutionPolicy -Scope Process Bypass
 2. เปิด `TdpBridge.exe` ค้างไว้ โปรแกรมจะสร้างไฟล์รหัสจับคู่ที่ `%LOCALAPPDATA%\TDP\bridge.key` และแสดงรหัสในหน้าต่าง
 3. เปิด https://tdpkokchahai.mywebapp.website/
 4. วางรหัสจับคู่ในช่อง Local Bridge แล้วกด **บันทึกรหัสในเครื่องนี้**
-5. กด **ตรวจสอบการเชื่อมต่อ** เลือกเครื่องอ่าน แล้วใส่บัตรก่อนกดอ่าน
+5. หาก Chrome/Edge แสดงหน้าต่างสิทธิ์ **Loopback network / Apps on device / Local network access** ให้เลือก **Allow** เพราะหน้าเว็บต้องติดต่อ Local Bridge บนเครื่องนี้
+6. กด **ตรวจสอบการเชื่อมต่อ** เลือกเครื่องอ่าน แล้วใส่บัตรก่อนกดอ่าน
 
 ## ความปลอดภัย
 - Listener bind เฉพาะ `127.0.0.1:17842` ไม่รับการเชื่อมต่อจากเครื่องอื่น
