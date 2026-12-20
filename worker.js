@@ -280,8 +280,8 @@ const handleDocumentOpen = async (request, env, url) => {
   const now = Math.floor(Date.now() / 1000);
   if (Number(current.locked_until) > now) return Response.json({ error: "กรอกรหัสผิดเกินกำหนด กรุณารอ 15 นาทีแล้วลองใหม่" }, { status: 429, headers: { "cache-control": "no-store", "retry-after": String(Number(current.locked_until) - now) } });
   const attempt = await env.DB.prepare(
-    "UPDATE private_documents SET attempts = attempts + 1, last_attempt_at = ?, locked_until = CASE WHEN attempts + 1 >= 5 THEN ? ELSE locked_until END WHERE token_hash = ? AND (locked_until = 0 OR locked_until <= ?) RETURNING object_key, password_salt, password_hash, attempts, locked_until"
-  ).bind(now, now + 900, tokenHash, now).first();
+    "UPDATE private_documents SET attempts = CASE WHEN locked_until > 0 AND locked_until <= ? THEN 1 ELSE attempts + 1 END, last_attempt_at = ?, locked_until = CASE WHEN locked_until > 0 AND locked_until <= ? THEN 0 WHEN attempts + 1 >= 5 THEN ? ELSE locked_until END WHERE token_hash = ? AND (locked_until = 0 OR locked_until <= ?) RETURNING object_key, password_salt, password_hash, attempts, locked_until"
+  ).bind(now, now, now, now + 900, tokenHash, now).first();
   if (!attempt) return Response.json({ error: "กรอกรหัสผิดเกินกำหนด กรุณารอ 15 นาทีแล้วลองใหม่" }, { status: 429, headers: { "cache-control": "no-store" } });
   const candidate = await documentPasswordDigest(password, attempt.password_salt);
   if (!documentSafeEqual(candidate, attempt.password_hash)) {
